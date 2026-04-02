@@ -1,0 +1,126 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["fullTextSearch"]
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+
+//users model
+model users {
+  id         Int    @id @default(autoincrement())
+  firstname  String
+  middlename String?
+  lastname   String
+  employee_id String
+  qualification String?
+  phone      String @unique
+  email      String @unique
+  password   String
+  posted_by  Int
+  status     String  @db.Char(1)
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  refresh_tokens refresh_tokens[]
+}
+
+model permissions {
+  id         BigInt   @id @default(autoincrement()) @db.BigInt
+  name       String   @db.VarChar(255)
+  guard_name String   @db.VarChar(255)
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  model_has_permissions model_has_permissions[]
+  role_has_permissions  role_has_permissions[]
+
+  @@unique([name, guard_name], map: "permissions_name_guard_name_unique")
+}
+
+//password reset token
+model password_reset_tokens {
+  email      String   @id @db.VarChar(255)
+  token      String   @db.VarChar(255)
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+}
+
+model role_has_permissions {
+  permission_id BigInt      @db.BigInt
+  role_id       BigInt      @db.BigInt
+  permissions   permissions @relation(fields: [permission_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "role_has_permissions_permission_id_foreign")
+  roles         roles       @relation(fields: [role_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "role_has_permissions_role_id_foreign")
+
+  @@id([permission_id, role_id])
+  @@index([role_id], map: "role_has_permissions_role_id_fk")
+}
+
+model roles {
+  id         BigInt   @id @default(autoincrement()) @db.BigInt
+  name       String   @db.VarChar(255)
+  guard_name String   @db.VarChar(255)
+  description String?   @db.VarChar(255)
+  is_system    Boolean  @default(false)  
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  model_has_roles      model_has_roles[]
+  role_has_permissions role_has_permissions[]
+
+  @@unique([name, guard_name], map: "roles_name_guard_name_unique")
+}
+
+model sessions {
+  id            String  @id @db.VarChar(255)
+  user_id       BigInt? @db.BigInt
+  ip_address    String? @db.VarChar(45)
+  user_agent    String? @db.Text
+  payload       String  @db.Text
+  last_activity Int
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@index([last_activity], map: "sessions_last_activity_index")
+  @@index([user_id], map: "sessions_user_id_index")
+}
+
+model refresh_tokens {
+  id         BigInt   @id @default(autoincrement()) @db.BigInt
+  user_id    Int
+  token      String   @unique @db.VarChar(512)
+  expires_at DateTime @db.Timestamp(0)
+  revoked    Boolean  @default(false)
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  users users @relation(fields: [user_id], references: [id], onDelete: Cascade)
+}
+
+model model_has_permissions {
+  permission_id BigInt      @db.BigInt
+  model_type    String      @db.VarChar(255)
+  model_id      BigInt      @db.BigInt
+  permissions   permissions @relation(fields: [permission_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "model_has_permissions_permission_id_foreign")
+
+  @@id([permission_id, model_id, model_type])
+  @@index([model_id, model_type], map: "model_has_permissions_model_id_model_type_index")
+}
+
+model model_has_roles {
+  role_id    BigInt @db.BigInt
+  model_type String @db.VarChar(255)
+  model_id   BigInt @db.BigInt
+  roles      roles  @relation(fields: [role_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "model_has_roles_role_id_foreign")
+
+  @@id([role_id, model_id, model_type])
+  @@index([model_id, model_type], map: "model_has_roles_model_id_model_type_index")
+}
